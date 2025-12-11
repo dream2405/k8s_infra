@@ -1,0 +1,6 @@
+---
+- name: "Configure Prerequisites & Runtime"
+  include_tasks: prereq.yml
+
+- name: "Install Kubernetes Packages"
+  include_tasks: install_k8s.yml

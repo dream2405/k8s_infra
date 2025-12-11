@@ -1,0 +1,48 @@
+---
+- name: Install MetalLB Manifests ({{ metallb_version }})
+  command: kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/{{ metallb_version }}/config/manifests/metallb-native.yaml
+  become_user: "{{ ansible_user }}"
+  environment:
+    KUBECONFIG: "/home/{{ ansible_user }}/.kube/config"
+  register: metallb_install
+
+- name: Wait for MetalLB Controller to be ready
+  command: kubectl wait --namespace metallb-system --for=condition=ready pod --selector=app=metallb --timeout=200s
+  become_user: "{{ ansible_user }}"
+  environment:
+    KUBECONFIG: "/home/{{ ansible_user }}/.kube/config"
+  when: metallb_install.changed
+
+- name: Create MetalLB IP Pool Config
+  copy:
+    dest: /tmp/metallb-config.yaml
+    content: |
+      apiVersion: metallb.io/v1beta1
+      kind: IPAddressPool
+      metadata:
+        name: first-pool
+        namespace: metallb-system
+      spec:
+        addresses:
+        - {{ metallb_ip_range }}
+      ---
+      apiVersion: metallb.io/v1beta1
+      kind: L2Advertisement
+      metadata:
+        name: l2-advert
+        namespace: metallb-system
+      spec:
+        ipAddressPools:
+        - first-pool
+    mode: '0644'
+
+- name: Apply MetalLB IP Pool Configuration
+  command: kubectl apply -f /tmp/metallb-config.yaml
+  become_user: "{{ ansible_user }}"
+  environment:
+    KUBECONFIG: "/home/{{ ansible_user }}/.kube/config"
+  
+- name: Clean up temp file
+  file:
+    path: /tmp/metallb-config.yaml
+    state: absent

@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab
+  namespace: default
+  labels:
+    app: gitlab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab
+  template:
+    metadata:
+      labels:
+        app: gitlab
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: app
+                operator: In
+                values:
+                - jenkins-server
+                - registry
+            topologyKey: "kubernetes.io/hostname"
+      containers:
+      - name: gitlab
+        image: gitlab/gitlab-ce:latest
+        ports:
+        - containerPort: 80
+          name: http
+        - containerPort: 443
+          name: https
+        - containerPort: 22
+          name: ssh
+        env:
+        - name: GITLAB_OMNIBUS_CONFIG
+          value: |
+            postgresql['shared_buffers'] = "128MB"
+            postgresql['max_worker_processes'] = 4
+            puma['worker_processes'] = 0
+            puma['min_threads'] = 1
+            puma['max_threads'] = 2
+            sidekiq['max_concurrency'] = 5
+            prometheus_monitoring['enable'] = false
+            alertmanager['enable'] = false
+            node_exporter['enable'] = false
+            redis_exporter['enable'] = false
+            postgres_exporter['enable'] = false
+            gitlab_exporter['enable'] = false
+            gitlab_kas['enable'] = false
+            mattermost['enable'] = false
+            gitlab_rails['allow_local_requests_from_web_hooks_and_services'] = true
+        resources:
+          requests:
+            memory: "1.0Gi"
+            cpu: "500m"
+          limits:
+            memory: "2.5Gi"
+            cpu: "1500m"
+        volumeMounts:
+        - name: gitlab-config
+          mountPath: /etc/gitlab
+        - name: gitlab-logs
+          mountPath: /var/log/gitlab
+        - name: gitlab-data
+          mountPath: /var/opt/gitlab
+      volumes:
+      - name: gitlab-config
+        persistentVolumeClaim:
+          claimName: gitlab-config-pvc
+      - name: gitlab-logs
+        persistentVolumeClaim:
+          claimName: gitlab-logs-pvc
+      - name: gitlab-data
+        persistentVolumeClaim:
+          claimName: gitlab-data-pvc

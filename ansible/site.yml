@@ -1,0 +1,32 @@
+---
+# 공통 설치 (마스터 + 워커 모두)
+- name: Install Common Dependencies
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - common
+
+# 마스터 노드 초기화 및 설정
+- name: Setup Master Node (Control Plane)
+  hosts: k8s_masters
+  become: true
+  roles:
+    - k8s_master
+
+# 워커 노드 조인
+- name: Join Worker Nodes
+  hosts: k8s_workers
+  become: true
+  roles:
+    - k8s_worker
+
+# MetalLB 설치 (워커 조인 후 실행)
+- name: Install MetalLB (After Workers Joined)
+  hosts: k8s_masters
+  become: true
+  tasks:
+    - name: Import MetalLB tasks from k8s_master role
+      include_role:
+        name: k8s_master
+        tasks_from: metallb

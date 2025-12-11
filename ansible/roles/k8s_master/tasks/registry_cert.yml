@@ -1,0 +1,21 @@
+---
+- name: Create directory for certificates
+  file:
+    path: /tmp/registry-certs
+    state: directory
+    mode: '0755'
+
+- name: Generate self-signed certificate for Registry
+  command: >
+    openssl req -newkey rsa:4096 -nodes -sha256 -keyout /tmp/registry-certs/domain.key -x509 -days 365 -out /tmp/registry-certs/domain.crt -subj "/CN=registry.default.svc.cluster.local" -addext "subjectAltName = DNS:registry.default.svc.cluster.local,DNS:localhost,IP:127.0.0.1"
+  args:
+    creates: /tmp/registry-certs/domain.crt
+
+- name: Create Registry TLS Secret
+  shell: |
+    kubectl create secret tls registry-tls \
+      --cert=/tmp/registry-certs/domain.crt \
+      --key=/tmp/registry-certs/domain.key \
+      --dry-run=client -o yaml | kubectl apply -f -
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf

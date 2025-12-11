@@ -1,0 +1,38 @@
+---
+- name: Download and Install Cilium CLI
+  unarchive:
+    src: "https://github.com/cilium/cilium-cli/releases/latest/download/cilium-linux-amd64.tar.gz"
+    dest: /usr/local/bin
+    remote_src: yes
+    mode: '0755'
+
+- name: Check if Cilium is already installed
+  shell: kubectl get ds -n kube-system cilium
+  become_user: "{{ ansible_user }}"
+  register: cilium_check
+  ignore_errors: yes
+  changed_when: false
+
+- name: Install Cilium via CLI
+  command: cilium install
+  become_user: "{{ ansible_user }}" # 일반 유저의 kubeconfig를 사용해야 함
+  environment:
+    KUBECONFIG: "/home/{{ ansible_user }}/.kube/config"
+  when: cilium_check.rc != 0 # 설치가 안 되어 있을 때만 실행
+
+- name: Check Cilium Status
+  command: cilium status --wait
+  become_user: "{{ ansible_user }}"
+  environment:
+    KUBECONFIG: "/home/{{ ansible_user }}/.kube/config"
+  when: cilium_check.rc != 0
+  ignore_errors: yes # 타임아웃 등으로 인한 실패 방지
+
+- name: Enable strictARP in kube-proxy (Official Doc Snippet)
+  shell: |
+    kubectl get configmap kube-proxy -n kube-system -o yaml | \
+    sed -e "s/strictARP: false/strictARP: true/" | \
+    kubectl apply -f - -n kube-system
+  become_user: "{{ ansible_user }}"
+  environment:
+    KUBECONFIG: "/home/{{ ansible_user }}/.kube/config"

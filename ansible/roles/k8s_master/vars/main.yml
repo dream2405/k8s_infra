@@ -1,0 +1,15 @@
+---
+pod_network_cidr: "10.244.0.0/16"
+cilium_cli_version: "v0.18.8"
+metallb_version: "v0.15.2"
+# CloudStack 내부망 IP 중 DHCP와 겹치지 않는 여유 대역 입력
+metallb_ip_range: "192.168.0.200-192.168.0.250"
+
+
+
+
+
+
+
+
+k8s_public_ip: 10.0.1.71

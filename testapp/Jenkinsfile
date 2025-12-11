@@ -1,0 +1,28 @@
+pipeline {
+    agent any
+    environment {
+        REGISTRY_URL = 'localhost:30500'
+        IMAGE_NAME = 'testapp'
+        IMAGE_TAG = "build-${BUILD_NUMBER}"
+    }
+    stages {
+        stage('Build') {
+            steps {
+                sh 'docker build -t ${REGISTRY_URL}/${IMAGE_NAME}:${IMAGE_TAG} .'
+                sh 'docker tag ${REGISTRY_URL}/${IMAGE_NAME}:${IMAGE_TAG} ${REGISTRY_URL}/${IMAGE_NAME}:latest'
+            }
+        }
+        stage('Push') {
+            steps {
+                sh 'docker push ${REGISTRY_URL}/${IMAGE_NAME}:${IMAGE_TAG}'
+                sh 'docker push ${REGISTRY_URL}/${IMAGE_NAME}:latest'
+            }
+        }
+        stage('Deploy') {
+            steps {
+                sh 'sed -i "s|image: .*|image: ${REGISTRY_URL}/${IMAGE_NAME}:${IMAGE_TAG}|" k8s/deployment.yaml'
+                sh 'kubectl apply -f k8s/'
+            }
+        }
+    }
+}

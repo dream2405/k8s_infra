@@ -1,0 +1,45 @@
+---
+- name: Check if cluster is initialized
+  stat:
+    path: /etc/kubernetes/admin.conf
+  register: k8s_admin_conf
+
+- name: Initialize Kubernetes Cluster
+  command: >
+    kubeadm init
+    --pod-network-cidr={{ pod_network_cidr }}
+    --apiserver-advertise-address={{ ansible_default_ipv4.address }}
+    --apiserver-cert-extra-sans={{ k8s_public_ip }}
+  when: not k8s_admin_conf.stat.exists
+  register: kubeadm_init_output
+
+- name: Create .kube directory
+  file:
+    path: "/home/{{ ansible_user }}/.kube"
+    state: directory
+    mode: '0755'
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+
+- name: Copy admin.conf
+  copy:
+    src: /etc/kubernetes/admin.conf
+    dest: "/home/{{ ansible_user }}/.kube/config"
+    remote_src: yes
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0600'
+
+- name: Fetch kube config to local machine
+  fetch:
+    src: "/home/{{ ansible_user }}/.kube/config"
+    dest: "./k8s_config"
+    flat: yes
+
+- name: Update kube config with public IP
+  replace:
+    path: "./k8s_config"
+    regexp: 'server: https://.*'
+    replace: 'server: https://{{ k8s_public_ip }}'
+  delegate_to: localhost
+  become: false
